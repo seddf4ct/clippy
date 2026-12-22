@@ -181,3 +181,7 @@ src/overlay/             Overlay popup UI
 Config: `~/.config/clippy/config.json`. `CLIPPY_NO_PORTAL=1` skips the shortcuts portal.
 
 </details>
+
+## License
+
+[MIT](LICENSE)

@@ -7,6 +7,7 @@
 //! * [`hotkeys`]  – xdg-desktop-portal GlobalShortcuts session
 //! * [`ipc`]      – unix socket used by `clippy --save-clip`
 
+pub mod autostart;
 pub mod config;
 pub mod deps;
 pub mod games;

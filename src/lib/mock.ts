@@ -20,6 +20,7 @@ let config: Config = {
   customGames: [{ name: "Outer Rim Racing", executable: "orr-linux.x86_64" }], pollIntervalMs: 2000,
 };
 
+let launchAtLogin = false;
 const media = (duration: number, w = 1920, h = 1080) => ({ duration, width: w, height: h, fps: 60, videoCodec: "h264", audioTracks: 3 });
 const mk = (i: number, game: string, gameId: string, appid: number | null, title: string, ageMin: number, dur: number, size: number, video: string): Clip => ({
   path: `/mock/${video}?c=${i}`, fileName: `${title}.mp4`, title, sizeBytes: size,
@@ -65,6 +66,8 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       return delay(Array.from({ length: c?.meta.media?.audioTracks ?? 0 }, () => c!.path), 120);
     }
     case "release_tracks": return delay(undefined);
+    case "launch_at_login": return delay(launchAtLogin);
+    case "set_launch_at_login": launchAtLogin = !!args.enabled; return delay(launchAtLogin);
     case "audio_inputs": return delay([{ name: "alsa_input.usb-Shure_MV7", label: "Shure MV7 Mono" }, { name: "alsa_input.pci-0000_0c_00.4.analog-stereo", label: "Starship/Matisse HD Audio Analog Stereo" }]);
     case "start_buffer": recording = true; emit("state", snapshot()); return delay(snapshot());
     case "stop_buffer": recording = false; emit("state", snapshot()); return delay(snapshot());

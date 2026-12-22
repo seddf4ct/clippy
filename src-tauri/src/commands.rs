@@ -221,3 +221,14 @@ pub fn release_tracks(path: PathBuf) {
 pub async fn audio_inputs() -> Vec<clippy_core::deps::AudioDevice> {
     tauri::async_runtime::spawn_blocking(clippy_core::deps::audio_inputs).await.unwrap_or_default()
 }
+
+#[tauri::command]
+pub fn launch_at_login() -> bool {
+    clippy_core::autostart::is_enabled()
+}
+
+#[tauri::command]
+pub fn set_launch_at_login(enabled: bool) -> R<bool> {
+    clippy_core::autostart::set(enabled).map_err(err)?;
+    Ok(clippy_core::autostart::is_enabled())
+}

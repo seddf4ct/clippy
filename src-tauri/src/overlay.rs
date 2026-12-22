@@ -116,7 +116,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             gw.unrealize();
         }
         gw.init_layer_shell();
-        gw.set_namespace("clippy-overlay");
+        // KWin derives the window type from the namespace; an unknown one makes
+        // it a "normal" window that tiling scripts (Krohnkite) grab and re-center.
+        gw.set_namespace("notification");
         gw.set_layer(gtk_layer_shell::Layer::Overlay);
         gw.set_keyboard_interactivity(false);
         gw.set_exclusive_zone(-1);

@@ -47,8 +47,10 @@ export function Settings({ snap, onSave, notify }: Props) {
   const set = <K extends keyof Config>(k: K, v: Config[K]) => onSave({ ...c, [k]: v });
   const [deps, setDeps] = useState<Deps | null>(null);
   const [mics, setMics] = useState<AudioDevice[]>([]);
+  const [atLogin, setAtLogin] = useState(false);
   useEffect(() => {
     api.audioInputs().then(setMics).catch(() => {});
+    api.launchAtLogin().then(setAtLogin).catch(() => {});
   }, []);
   const order = (["game", "mic", "voice"] as const).filter((k) => ({ game: c.captureSystemAudio, mic: c.captureMic, voice: c.captureVoice })[k]);
   const tracks = Object.fromEntries(order.map((k, i) => [k, i + 1])) as Partial<Record<"game" | "mic" | "voice", number>>;
@@ -178,6 +180,9 @@ export function Settings({ snap, onSave, notify }: Props) {
           <section className="section">
             <div className="section-head"><h2>Behavior</h2></div>
             <div className="rows">
+              <Row label="Launch at login" hint="Starts in the tray when you log in. Open the window from the tray icon.">
+                <Switch on={atLogin} onChange={(v) => api.setLaunchAtLogin(v).then(setAtLogin).catch((e) => notify(String(e), "error"))} label="Launch at login" />
+              </Row>
               <Row label="Start buffer when a game launches" hint="Stops again when the game exits, unless you started it by hand.">
                 <Switch on={c.autoStart} onChange={(v) => set("autoStart", v)} label="Auto start" />
               </Row>

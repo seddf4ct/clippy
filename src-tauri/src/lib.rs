@@ -77,6 +77,8 @@ pub fn run(start_hidden: bool) {
             commands::clip_tracks,
             commands::release_tracks,
             commands::audio_inputs,
+            commands::launch_at_login,
+            commands::set_launch_at_login,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

@@ -1,0 +1,211 @@
+import { useEffect, useState } from "react";
+import type { Config, Corner, Deps, Quality, Resolution, Snapshot } from "../lib/types";
+import { api, isTauri, pickDirectory } from "../lib/api";
+import { bufferLabel } from "../lib/format";
+import { KeybindRecorder } from "../components/KeybindRecorder";
+
+const BUFFERS = [15, 30, 60, 120, 300];
+const RESOLUTIONS: { id: Resolution; label: string }[] = [
+  { id: "native", label: "Native" },
+  { id: "p1440", label: "1440p" },
+  { id: "p1080", label: "1080p" },
+  { id: "p720", label: "720p" },
+];
+const QUALITIES: { id: Quality; label: string }[] = [
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High" },
+  { id: "very_high", label: "Very high" },
+  { id: "ultra", label: "Ultra" },
+];
+const BITRATES = [null, 8000, 15000, 25000, 40000, 60000];
+const CORNERS: Corner[] = ["top-left", "top-right", "bottom-left", "bottom-right"];
+
+interface Props {
+  snap: Snapshot;
+  onSave: (c: Config) => Promise<void>;
+  notify: (t: string, k?: "info" | "error") => void;
+}
+
+function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
+}
+
+function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="row">
+      <div className="row-text">
+        <span className="row-label">{label}</span>
+        {hint && <span className="row-hint">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Settings({ snap, onSave, notify }: Props) {
+  const c = snap.config;
+  const set = <K extends keyof Config>(k: K, v: Config[K]) => onSave({ ...c, [k]: v });
+  const [deps, setDeps] = useState<Deps | null>(null);
+  useEffect(() => {
+    api.checkDeps().then(setDeps).catch((e) => notify(String(e), "error"));
+  }, [notify]);
+
+  const restartNote = snap.recorder.running ? "Changing this restarts the replay buffer." : undefined;
+  const hk = snap.hotkey;
+  const hotkeyHint =
+    hk.backend === "portal" ? (
+      <>Bound through the desktop portal{hk.trigger ? <> as <span className="code">{hk.trigger}</span></> : null}. Your desktop may ask you to confirm a change.</>
+    ) : hk.backend === "x11" ? (
+      <>Grabbed globally on X11.</>
+    ) : (
+      <>Global shortcuts portal unavailable{hk.error ? ` (${hk.error})` : ""}. Bind <span className="code">clippy --save-clip</span> in your desktop's keyboard settings.</>
+    );
+
+  return (
+    <>
+      <header className="topbar">
+        <h1>Settings</h1>
+        <span className="sub mono">{snap.session} · {snap.desktop}</span>
+      </header>
+      <div className="content">
+        <div className="page">
+          <section className="section">
+            <div className="section-head"><h2>Replay buffer</h2><p>Kept in memory, encoded on the GPU by gpu-screen-recorder.</p></div>
+            <div className="rows">
+              <Row label="Clip length" hint={restartNote ?? "How much history each saved clip contains."}>
+                <div className="seg" role="group" aria-label="Clip length">
+                  {BUFFERS.map((s) => (
+                    <button key={s} aria-pressed={c.bufferSecs === s} onClick={() => set("bufferSecs", s)}>{bufferLabel(s)}</button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="Frame rate">
+                <div className="seg" role="group" aria-label="Frame rate">
+                  {[30, 60].map((f) => (
+                    <button key={f} aria-pressed={c.fps === f} onClick={() => set("fps", f)}>{f}</button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="Resolution" hint="Downscale on capture. Native keeps your display resolution.">
+                <div className="seg sans" role="group" aria-label="Resolution">
+                  {RESOLUTIONS.map((r) => (
+                    <button key={r.id} aria-pressed={c.resolution === r.id} onClick={() => set("resolution", r.id)}>{r.label}</button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="Quality" hint={c.bitrateKbps ? "Constant bitrate overrides the quality preset." : "Variable bitrate, constant quality."}>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <select className="select" value={c.quality} disabled={!!c.bitrateKbps} onChange={(e) => set("quality", e.target.value as Quality)} aria-label="Quality preset">
+                    {QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
+                  </select>
+                  <select className="select mono" value={c.bitrateKbps ?? ""} onChange={(e) => set("bitrateKbps", e.target.value ? Number(e.target.value) : null)} aria-label="Bitrate">
+                    {BITRATES.map((b) => <option key={b ?? "q"} value={b ?? ""}>{b ? `${b / 1000} Mbps CBR` : "Quality (VBR)"}</option>)}
+                  </select>
+                </div>
+              </Row>
+              <Row label="Codec" hint="Auto picks the best codec your GPU encodes.">
+                <div className="seg" role="group" aria-label="Codec">
+                  {(["auto", "h264", "hevc", "av1"] as const).map((k) => (
+                    <button key={k} aria-pressed={c.codec === k} onClick={() => set("codec", k)}>{k}</button>
+                  ))}
+                </div>
+              </Row>
+            </div>
+          </section>
+
+          <section className="section">
+            <div className="section-head"><h2>Audio</h2><p>Each source is saved as its own track in the .mp4.</p></div>
+            <div className="rows">
+              <Row label="Game and system audio" hint={<>PipeWire monitor of the default output, track 1.</>}>
+                <Switch on={c.captureSystemAudio} onChange={(v) => set("captureSystemAudio", v)} label="Capture system audio" />
+              </Row>
+              <Row label="Microphone" hint={<>Default input, track {c.captureSystemAudio ? 2 : 1}.</>}>
+                <Switch on={c.captureMic} onChange={(v) => set("captureMic", v)} label="Capture microphone" />
+              </Row>
+            </div>
+          </section>
+
+          <section className="section">
+            <div className="section-head"><h2>Shortcut</h2></div>
+            <div className="rows">
+              <Row label="Save clip" hint={hotkeyHint}>
+                <KeybindRecorder value={c.hotkey} onChange={(a) => set("hotkey", a)} />
+              </Row>
+              <Row label="Command line" hint="Works everywhere, including compositors without the portal.">
+                <span className="code">clippy --save-clip</span>
+              </Row>
+            </div>
+          </section>
+
+          <section className="section">
+            <div className="section-head"><h2>Overlay</h2><p>A short pill when the buffer starts and when a clip is saved. It never takes focus.</p></div>
+            <div className="rows">
+              <Row label="Show launch overlay" hint={`Shown for 4 seconds when a game is detected. Mode: ${snap.overlayMode}.`}>
+                <Switch on={c.overlayEnabled} onChange={(v) => set("overlayEnabled", v)} label="Show launch overlay" />
+              </Row>
+              <Row label="Position" hint={snap.overlayMode === "notification" ? "Your compositor lacks layer-shell, so a desktop notification is used and placed by the desktop." : undefined}>
+                <div className="corner-pick" role="group" aria-label="Overlay corner">
+                  {CORNERS.map((k) => (
+                    <button key={k} aria-pressed={c.overlayCorner === k} aria-label={k} title={k.replace("-", " ")} onClick={() => set("overlayCorner", k)} />
+                  ))}
+                </div>
+              </Row>
+              <Row label="Preview">
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button className="btn" onClick={() => api.previewToast("active")}>Launch pill</button>
+                  <button className="btn" onClick={() => api.previewToast("saved")}>Saved pill</button>
+                </div>
+              </Row>
+            </div>
+          </section>
+
+          <section className="section">
+            <div className="section-head"><h2>Behavior</h2></div>
+            <div className="rows">
+              <Row label="Start buffer when a game launches" hint="Stops again when the game exits, unless you started it by hand.">
+                <Switch on={c.autoStart} onChange={(v) => set("autoStart", v)} label="Auto start" />
+              </Row>
+              <Row label="Clips folder" hint={<span className="code">{c.clipsDir}</span>}>
+                <button
+                  className="btn"
+                  disabled={!isTauri}
+                  onClick={async () => {
+                    const d = await pickDirectory(c.clipsDir);
+                    if (d) set("clipsDir", d);
+                  }}
+                >
+                  Change…
+                </button>
+              </Row>
+            </div>
+          </section>
+
+
+          <section className="section">
+            <div className="section-head"><h2>System</h2></div>
+            <div className="rows">
+              {deps?.deps.map((d) => (
+                <div className="row" key={d.name}>
+                  <div className="row-text">
+                    <span className="dep"><span className="dep-dot" data-ok={d.found} /><span className="row-label mono">{d.name}</span></span>
+                    <span className="row-hint">{d.found ? d.detail : d.hint}</span>
+                  </div>
+                  {!d.found && d.required && <span className="tag" style={{ color: "var(--danger)" }}>Missing</span>}
+                </div>
+              ))}
+              {deps && (
+                <div className="row">
+                  <div className="row-text">
+                    <span className="row-label">Export encoders</span>
+                    <span className="row-hint mono">{deps.encoders.join("  ·  ") || "none"}</span>
+                  </div>
+                </div>
+              )}
+              {!deps && <div className="row"><span className="muted">Checking…</span></div>}
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,21 @@
+[package]
+name = "clippy-core"
+description = "Capture daemon, game watcher, clip library and FFmpeg trimmer for Clippy (no GUI deps)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+dirs.workspace = true
+libc.workspace = true
+log.workspace = true
+tokio.workspace = true
+futures-util.workspace = true
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "global_shortcuts"] }
+
+[dev-dependencies]
+tempfile = "3"
+env_logger = "0.11"

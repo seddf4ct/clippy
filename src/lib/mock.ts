@@ -15,12 +15,12 @@ export function mockListen(event: string, cb: (p: unknown) => void) {
 const now = Date.now();
 let config: Config = {
   hotkey: "F8", bufferSecs: 30, fps: 60, resolution: "native", quality: "very_high", bitrateKbps: null,
-  codec: "auto", captureSystemAudio: true, captureMic: true, clipsDir: "/home/user/Videos/Clippy",
+  codec: "auto", captureSystemAudio: true, captureMic: true, captureVoice: true, micDevice: "", clipsDir: "/home/user/Videos/Clippy",
   overlayEnabled: true, overlayCorner: "top-right", autoStart: true,
   customGames: [{ name: "Outer Rim Racing", executable: "orr-linux.x86_64" }], pollIntervalMs: 2000,
 };
 
-const media = (duration: number, w = 1920, h = 1080) => ({ duration, width: w, height: h, fps: 60, videoCodec: "h264", audioTracks: 2 });
+const media = (duration: number, w = 1920, h = 1080) => ({ duration, width: w, height: h, fps: 60, videoCodec: "h264", audioTracks: 3 });
 const mk = (i: number, game: string, gameId: string, appid: number | null, title: string, ageMin: number, dur: number, size: number, video: string): Clip => ({
   path: `/mock/${video}?c=${i}`, fileName: `${title}.mp4`, title, sizeBytes: size,
   meta: { gameId, gameName: game, steamAppId: appid, cover: null, createdAt: now - ageMin * 60_000 - i, title: null, origin: "replay", media: media(dur) },
@@ -60,6 +60,12 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     }
     case "trash_clip": clips = clips.filter((c) => c.path !== args.path); return delay(undefined);
     case "reveal_clip": return delay(undefined);
+    case "clip_tracks": {
+      const c = clips.find((x) => x.path === args.path);
+      return delay(Array.from({ length: c?.meta.media?.audioTracks ?? 0 }, () => c!.path), 120);
+    }
+    case "release_tracks": return delay(undefined);
+    case "audio_inputs": return delay([{ name: "alsa_input.usb-Shure_MV7", label: "Shure MV7 Mono" }, { name: "alsa_input.pci-0000_0c_00.4.analog-stereo", label: "Starship/Matisse HD Audio Analog Stereo" }]);
     case "start_buffer": recording = true; emit("state", snapshot()); return delay(snapshot());
     case "stop_buffer": recording = false; emit("state", snapshot()); return delay(snapshot());
     case "save_clip": {

@@ -6,6 +6,7 @@ import { bytes, relativeTime, resolution, timecode } from "../lib/format";
 import { Timeline } from "../components/Timeline";
 import { CropBox, fitAspect } from "../components/CropBox";
 import { Keys } from "../components/Kbd";
+import { Mixer, trackLabels, useTrackMix } from "../components/Mixer";
 
 type Aspect = "off" | "free" | "16:9" | "9:16" | "1:1" | "4:5";
 const ASPECTS: { id: Aspect; label: string; ratio: number | null }[] = [
@@ -44,6 +45,8 @@ export function Editor({ clip, onClose, onExported, onRenamed, notify }: Props) 
   const srcW = media?.width ?? 1920;
   const srcH = media?.height ?? 1080;
   const fps = media?.fps || 60;
+  const labels = trackLabels(clip);
+  const { levels, setLevels } = useTrackMix(video, clip);
 
   useEffect(() => setTitle(clip.title), [clip.title]);
   const [src, setSrc] = useState<string | undefined>();
@@ -119,7 +122,8 @@ export function Editor({ clip, onClose, onExported, onRenamed, notify }: Props) 
       if (p.input === clip.path) setProgress(p.progress);
     });
     try {
-      const r = await api.exportClip({ input: clip.path, start: inPt, end: outPt, crop: aspect === "off" ? null : crop });
+      const volumes = levels.length ? levels.map((l) => (l.muted ? 0 : l.vol)) : null;
+      const r = await api.exportClip({ input: clip.path, start: inPt, end: outPt, crop: aspect === "off" ? null : crop, volumes });
       onExported(r.clip);
       notify(r.plan.mode === "copy" ? `Trimmed (stream copy) → ${r.clip.fileName}` : `Exported with ${r.plan.encoder} → ${r.clip.fileName}`);
     } catch (e) {
@@ -128,7 +132,7 @@ export function Editor({ clip, onClose, onExported, onRenamed, notify }: Props) 
       un();
       setProgress(null);
     }
-  }, [progress, clip.path, inPt, outPt, aspect, crop, onExported, notify]);
+  }, [progress, clip.path, inPt, outPt, aspect, crop, levels, onExported, notify]);
 
   // Keyboard-first editing.
   useEffect(() => {
@@ -207,7 +211,7 @@ export function Editor({ clip, onClose, onExported, onRenamed, notify }: Props) 
         </button>
       </header>
       <div className="content" style={{ overflow: "hidden" }}>
-        <div className="editor">
+        <div className="editor" style={{ ["--mixer-h" as string]: `${levels.length ? levels.length * 26 + 4 : 0}px` }}>
           <div className="stage">
             <div className="stage-inner">
               <video
@@ -249,6 +253,7 @@ export function Editor({ clip, onClose, onExported, onRenamed, notify }: Props) 
               </div>
             </div>
             <Timeline duration={duration} time={time} inPt={inPt} outPt={outPt} onSeek={seek} onRange={(a, b) => { setIn(a); setOut(b); }} />
+            {levels.length > 0 && <Mixer labels={labels} levels={levels} onChange={setLevels} />}
           </div>
 
           <aside className="inspector">

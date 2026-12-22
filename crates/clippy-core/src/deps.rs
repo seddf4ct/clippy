@@ -73,6 +73,33 @@ pub fn recorder_command() -> Option<RecorderCmd> {
     None
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct AudioDevice {
+    pub name: String,
+    pub label: String,
+}
+
+/// Microphones / input sources gsr can record (`--list-audio-devices`).
+pub fn audio_inputs() -> Vec<AudioDevice> {
+    let Some(cmd) = recorder_command() else { return vec![] };
+    let Ok(out) = cmd.command(&std::env::temp_dir()).arg("--list-audio-devices").output() else { return vec![] };
+    parse_audio_inputs(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_audio_inputs(s: &str) -> Vec<AudioDevice> {
+    s.lines()
+        .filter_map(|l| l.split_once('|'))
+        .filter(|(n, _)| !matches!(*n, "default_output" | "default_input") && !n.ends_with(".monitor"))
+        .map(|(n, l)| AudioDevice { name: n.into(), label: l.into() })
+        .collect()
+}
+
+#[test]
+fn parses_audio_inputs() {
+    let d = parse_audio_inputs("default_output|Default output\ndefault_input|Default input\nalsa_output.x.monitor|Monitor of X\nalsa_input.usb-mic|USB Mic\n");
+    assert_eq!(d, [AudioDevice { name: "alsa_input.usb-mic".into(), label: "USB Mic".into() }]);
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct DepStatus {

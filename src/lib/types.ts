@@ -17,6 +17,8 @@ export interface Config {
   codec: "auto" | "h264" | "hevc" | "av1";
   captureSystemAudio: boolean;
   captureMic: boolean;
+  captureVoice: boolean;
+  micDevice: string;
   clipsDir: string;
   overlayEnabled: boolean;
   overlayCorner: Corner;
@@ -77,6 +79,8 @@ export interface ClipMeta {
   title: string | null;
   origin: "replay" | "export" | "imported";
   media: MediaInfo | null;
+  /** Per audio track: game | mic | voice | mix. Missing on older clips. */
+  audioLabels?: string[];
 }
 
 export interface Clip {
@@ -100,6 +104,13 @@ export interface ExportRequest {
   start: number;
   end: number;
   crop: CropRect | null;
+  /** Per-track gain, 0 = muted. Bakes one mixed track. */
+  volumes?: number[] | null;
+}
+
+export interface AudioDevice {
+  name: string;
+  label: string;
 }
 
 export interface ExportResult {

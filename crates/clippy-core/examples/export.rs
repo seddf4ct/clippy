@@ -8,7 +8,7 @@ fn main() -> anyhow::Result<()> {
         let v: Vec<u32> = c.split(',').map(|n| n.parse().unwrap()).collect();
         CropRect { x: v[0], y: v[1], w: v[2], h: v[3] }
     });
-    let req = ExportRequest { input: a[0].clone().into(), output: None, start: a[1].parse()?, end: a[2].parse()?, crop };
+    let req = ExportRequest { input: a[0].clone().into(), output: None, start: a[1].parse()?, end: a[2].parse()?, crop, volumes: None };
     let t = std::time::Instant::now();
     let plan = export(&req, |_| {})?;
     println!("{} {:?} -> {} in {:.2}s", plan.mode, plan.encoder, plan.output.display(), t.elapsed().as_secs_f64());

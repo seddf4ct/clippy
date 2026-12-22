@@ -23,6 +23,9 @@ pub struct ClipMeta {
     /// `replay` for buffer saves, `export` for trimmer output.
     pub origin: String,
     pub media: Option<MediaInfo>,
+    /// What each audio track holds, in order: `game`, `mic`, `voice`, `mix`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_labels: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -140,7 +143,7 @@ impl Library {
     }
 
     /// File a raw recorder save into the library and tag it.
-    pub fn ingest(&self, raw: &Path, game: Option<&GameInfo>) -> anyhow::Result<Clip> {
+    pub fn ingest(&self, raw: &Path, game: Option<&GameInfo>, audio_labels: Vec<String>) -> anyhow::Result<Clip> {
         let name = game.map(|g| g.name.as_str()).unwrap_or(UNKNOWN_GAME);
         let dir = self.game_dir(name);
         std::fs::create_dir_all(&dir)?;
@@ -158,6 +161,7 @@ impl Library {
             title: None,
             origin: "replay".into(),
             media: probe(&dest).ok(),
+            audio_labels,
         };
         std::fs::write(sidecar(&dest), serde_json::to_vec_pretty(&meta)?)?;
         self.load_clip(&dest).ok_or_else(|| anyhow::anyhow!("clip vanished after ingest"))
@@ -170,6 +174,10 @@ impl Library {
         meta.origin = "export".into();
         meta.title = None;
         meta.media = probe(output).ok();
+        // A baked mix has one track; a copy keeps the parent's tracks.
+        if meta.media.as_ref().map(|m| m.audio_tracks as usize) != Some(meta.audio_labels.len()) {
+            meta.audio_labels = if meta.media.as_ref().is_some_and(|m| m.audio_tracks == 1) { vec!["mix".into()] } else { vec![] };
+        }
         std::fs::write(sidecar(output), serde_json::to_vec_pretty(&meta)?)?;
         self.load_clip(output).ok_or_else(|| anyhow::anyhow!("export missing"))
     }

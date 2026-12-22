@@ -154,9 +154,12 @@ pub fn save_clip(app: &AppHandle) -> Result<Clip, String> {
         return Err("a save is already in progress".into());
     }
     let result = (|| {
-        let raw = st.recorder.lock().unwrap().save(Duration::from_secs(20)).map_err(|e| e.to_string())?;
+        let (raw, labels) = {
+            let mut r = st.recorder.lock().unwrap();
+            (r.save(Duration::from_secs(20)).map_err(|e| e.to_string())?, r.track_labels())
+        };
         let game = st.game.lock().unwrap().clone();
-        let clip = st.library.lock().unwrap().ingest(&raw, game.as_ref()).map_err(|e| e.to_string())?;
+        let clip = st.library.lock().unwrap().ingest(&raw, game.as_ref(), labels).map_err(|e| e.to_string())?;
         Ok::<_, String>(clip)
     })();
     st.saving.store(false, Ordering::SeqCst);

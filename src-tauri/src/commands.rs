@@ -204,3 +204,20 @@ pub fn preview_toast(app: AppHandle, kind: String) {
     };
     overlay::toast(&app, t);
 }
+
+/// One stream-copied audio file per track, for the editor's mixer playback.
+#[tauri::command]
+pub async fn clip_tracks(state: State<'_, AppState>, path: PathBuf) -> R<Vec<PathBuf>> {
+    state.library.lock().unwrap().ensure_inside(&path).map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || trim::extract_tracks(&path).map_err(err)).await.map_err(err)?
+}
+
+#[tauri::command]
+pub fn release_tracks(path: PathBuf) {
+    trim::release_tracks(&path);
+}
+
+#[tauri::command]
+pub async fn audio_inputs() -> Vec<clippy_core::deps::AudioDevice> {
+    tauri::async_runtime::spawn_blocking(clippy_core::deps::audio_inputs).await.unwrap_or_default()
+}

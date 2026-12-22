@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Config, Corner, Deps, Quality, Resolution, Snapshot } from "../lib/types";
+import type { AudioDevice, Config, Corner, Deps, Quality, Resolution, Snapshot } from "../lib/types";
 import { api, isTauri, pickDirectory } from "../lib/api";
 import { bufferLabel } from "../lib/format";
 import { KeybindRecorder } from "../components/KeybindRecorder";
@@ -46,6 +46,12 @@ export function Settings({ snap, onSave, notify }: Props) {
   const c = snap.config;
   const set = <K extends keyof Config>(k: K, v: Config[K]) => onSave({ ...c, [k]: v });
   const [deps, setDeps] = useState<Deps | null>(null);
+  const [mics, setMics] = useState<AudioDevice[]>([]);
+  useEffect(() => {
+    api.audioInputs().then(setMics).catch(() => {});
+  }, []);
+  const order = (["game", "mic", "voice"] as const).filter((k) => ({ game: c.captureSystemAudio, mic: c.captureMic, voice: c.captureVoice })[k]);
+  const tracks = Object.fromEntries(order.map((k, i) => [k, i + 1])) as Partial<Record<"game" | "mic" | "voice", number>>;
   useEffect(() => {
     api.checkDeps().then(setDeps).catch((e) => notify(String(e), "error"));
   }, [notify]);
@@ -114,13 +120,23 @@ export function Settings({ snap, onSave, notify }: Props) {
           </section>
 
           <section className="section">
-            <div className="section-head"><h2>Audio</h2><p>Each source is saved as its own track in the .mp4.</p></div>
+            <div className="section-head"><h2>Audio tracks</h2><p>Each source is saved as its own track, so you can mix them in the editor.</p></div>
             <div className="rows">
-              <Row label="Game and system audio" hint={<>PipeWire monitor of the default output, track 1.</>}>
-                <Switch on={c.captureSystemAudio} onChange={(v) => set("captureSystemAudio", v)} label="Capture system audio" />
+              <Row label="Game" hint={<>{c.captureVoice ? "Every app except voice chat" : "Every app"}{tracks.game ? `, track ${tracks.game}` : ""}.</>}>
+                <Switch on={c.captureSystemAudio} onChange={(v) => set("captureSystemAudio", v)} label="Record game audio" />
               </Row>
-              <Row label="Microphone" hint={<>Default input, track {c.captureSystemAudio ? 2 : 1}.</>}>
-                <Switch on={c.captureMic} onChange={(v) => set("captureMic", v)} label="Capture microphone" />
+              <Row label="Microphone" hint={tracks.mic ? `Track ${tracks.mic}.` : "Off."}>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <select className="select" style={{ maxWidth: 260 }} value={c.micDevice} disabled={!c.captureMic} onChange={(e) => set("micDevice", e.target.value)} aria-label="Microphone device">
+                    <option value="">Default input</option>
+                    {mics.map((m) => <option key={m.name} value={m.name}>{m.label}</option>)}
+                    {c.micDevice && !mics.some((m) => m.name === c.micDevice) && <option value={c.micDevice}>{c.micDevice}</option>}
+                  </select>
+                  <Switch on={c.captureMic} onChange={(v) => set("captureMic", v)} label="Record microphone" />
+                </div>
+              </Row>
+              <Row label="Voice chat" hint={<>Discord, Vesktop, WebCord, ArmCord, TeamSpeak, Mumble{tracks.voice ? `, track ${tracks.voice}` : ""}. Silent if none is running.</>}>
+                <Switch on={c.captureVoice} onChange={(v) => set("captureVoice", v)} label="Record voice chat" />
               </Row>
             </div>
           </section>

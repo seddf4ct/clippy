@@ -42,7 +42,7 @@ fn pipeline() {
         id: "elden-ring".into(), name: "Elden Ring".into(), steam_app_id: Some(1245620),
         cover: None, pid: 1, exe: "eldenring.exe".into(), source: "database".into(),
     };
-    let clip = lib.ingest(&raw, Some(&game)).unwrap();
+    let clip = lib.ingest(&raw, Some(&game), vec!["game".into(), "mic".into()]).unwrap();
     assert!(!raw.exists());
     assert!(clip.path.starts_with(t.path().join("Clippy/Elden Ring")));
     let media = clip.meta.media.clone().unwrap();
@@ -55,7 +55,7 @@ fn pipeline() {
 
     // Trim only -> stream copy
     let mut progress = vec![];
-    let plan = trim::export(&ExportRequest { input: clip.path.clone(), output: None, start: 2.0, end: 6.0, crop: None }, |p| progress.push(p)).unwrap();
+    let plan = trim::export(&ExportRequest { input: clip.path.clone(), output: None, start: 2.0, end: 6.0, crop: None, volumes: None }, |p| progress.push(p)).unwrap();
     assert_eq!(plan.mode, "copy");
     let m = trim::probe(&plan.output).unwrap();
     assert_eq!(m.audio_tracks, 2, "both audio tracks survive");
@@ -69,7 +69,7 @@ fn pipeline() {
     let enc = trim::best_encoder();
     eprintln!("encoders: {:?}", trim::available_encoders());
     let crop = CropRect { x: 438, y: 0, w: 405, h: 720 };
-    let plan = trim::export(&ExportRequest { input: clip.path.clone(), output: None, start: 1.0, end: 4.0, crop: Some(crop) }, |_| {}).unwrap();
+    let plan = trim::export(&ExportRequest { input: clip.path.clone(), output: None, start: 1.0, end: 4.0, crop: Some(crop), volumes: None }, |_| {}).unwrap();
     assert_eq!(plan.mode, "crop");
     eprintln!("crop encoder: {:?} (best: {})", plan.encoder, enc.label());
     let m = trim::probe(&plan.output).unwrap();
@@ -80,6 +80,33 @@ fn pipeline() {
     let clips = lib.scan();
     assert_eq!(clips.len(), 3);
     assert!(clips.iter().all(|c| c.meta.game_name == "Elden Ring"));
+
+    // Editor track split: one stream-copied file per track, cached.
+    let tracks = trim::extract_tracks(&clip.path).unwrap();
+    assert_eq!(tracks.len(), 2);
+    for f in &tracks {
+        let m = trim::probe(f).unwrap();
+        assert_eq!((m.audio_tracks, m.width), (1, 0), "{f:?}");
+    }
+    let mtime = tracks[0].metadata().unwrap().modified().unwrap();
+    assert_eq!(trim::extract_tracks(&clip.path).unwrap(), tracks);
+    assert_eq!(tracks[0].metadata().unwrap().modified().unwrap(), mtime, "second open reuses the split");
+    trim::release_tracks(&clip.path);
+    assert!(!tracks[0].exists());
+
+    // Mixer levels baked into one stereo AAC track, trim (copy) and crop.
+    for crop in [None, Some(crop)] {
+        let req = ExportRequest { input: clip.path.clone(), output: None, start: 1.0, end: 4.0, crop, volumes: Some(vec![0.5, 2.0]) };
+        let plan = trim::export(&req, |_| {}).unwrap();
+        let m = trim::probe(&plan.output).unwrap();
+        assert_eq!(m.audio_tracks, 1, "{:?}", plan.args);
+        assert!((m.duration - 3.0).abs() < 1.1, "duration {}", m.duration);
+        let out = Command::new("ffprobe").args(["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name,channels", "-of", "csv=p=0"]).arg(&plan.output).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "aac,2");
+        assert_eq!(lib.register_export(&clip.path, &plan.output).unwrap().meta.audio_labels, ["mix"]);
+    }
+    // Original untouched.
+    assert_eq!(trim::probe(&clip.path).unwrap().audio_tracks, 2);
 
     // Rename + trash
     let renamed = lib.set_title(&clip.path, "Malenia no-hit").unwrap();

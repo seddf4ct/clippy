@@ -148,6 +148,7 @@ fn handle(mut conn: TcpStream, token: &str, allow: &dyn Fn(&Path) -> bool) -> st
         let len = f.metadata()?.len();
         let ctype = match real.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
             Some("mp4") | Some("m4v") => "video/mp4",
+            Some("m4a") => "audio/mp4",
             Some("mkv") => "video/x-matroska",
             Some("jpg") | Some("jpeg") => "image/jpeg",
             _ => "application/octet-stream",

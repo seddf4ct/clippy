@@ -74,6 +74,9 @@ pub fn run(start_hidden: bool) {
             commands::running_processes,
             commands::preview_toast,
             commands::media_base,
+            commands::clip_tracks,
+            commands::release_tracks,
+            commands::audio_inputs,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -86,8 +89,11 @@ pub fn run(start_hidden: bool) {
             let media = clippy_core::media_server::start(move |p| {
                 let st = h_media.state::<AppState>();
                 let root = st.library.lock().unwrap().root().canonicalize();
-                root.map(|r| p.starts_with(r)).unwrap_or(false)
+                let tracks = clippy_core::trim::audio_cache_root().canonicalize();
+                [root, tracks].into_iter().flatten().any(|r| p.starts_with(r))
             })?;
+            // Editor track splits from a previous run.
+            let _ = std::fs::remove_dir_all(clippy_core::trim::audio_cache_root());
             log::info!("media server on 127.0.0.1:{}", media.port);
             app.manage(media);
 

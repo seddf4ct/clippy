@@ -79,6 +79,10 @@ pub struct Config {
     pub codec: String,
     pub capture_system_audio: bool,
     pub capture_mic: bool,
+    /// Voice chat apps (Discord, Vesktop, ...) on their own track.
+    pub capture_voice: bool,
+    /// PipeWire source name for the mic; empty = default input.
+    pub mic_device: String,
     pub clips_dir: PathBuf,
     pub overlay_enabled: bool,
     pub overlay_corner: Corner,
@@ -103,6 +107,8 @@ impl Default for Config {
             codec: "auto".into(),
             capture_system_audio: true,
             capture_mic: true,
+            capture_voice: true,
+            mic_device: String::new(),
             clips_dir: videos.join("Clippy"),
             overlay_enabled: true,
             overlay_corner: Corner::TopRight,
@@ -180,6 +186,8 @@ impl Config {
             || self.codec != other.codec
             || self.capture_system_audio != other.capture_system_audio
             || self.capture_mic != other.capture_mic
+            || self.capture_voice != other.capture_voice
+            || self.mic_device != other.mic_device
     }
 }
 

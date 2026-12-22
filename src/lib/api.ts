@@ -1,5 +1,5 @@
 import type {
-  Clip, Config, Deps, ExportRequest, ExportResult, GameEntry, RunningProc, Snapshot,
+  AudioDevice, Clip, Config, Deps, ExportRequest, ExportResult, GameEntry, RunningProc, Snapshot,
 } from "./types";
 
 /** True inside the Tauri webview; false when the UI is opened in a plain browser. */
@@ -25,6 +25,9 @@ export const api = {
   trashClip: (path: string) => call<void>("trash_clip", { path }),
   revealClip: (path: string) => call<void>("reveal_clip", { path }),
   exportClip: (req: ExportRequest) => call<ExportResult>("export_clip", { req }),
+  clipTracks: (path: string) => call<string[]>("clip_tracks", { path }),
+  releaseTracks: (path: string) => call<void>("release_tracks", { path }),
+  audioInputs: () => call<AudioDevice[]>("audio_inputs"),
   startBuffer: () => call<Snapshot>("start_buffer"),
   stopBuffer: () => call<Snapshot>("stop_buffer"),
   saveClip: () => call<Clip>("save_clip"),

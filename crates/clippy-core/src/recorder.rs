@@ -16,6 +16,32 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
+/// PipeWire application names of voice chat clients (Discord's voice stream
+/// shows up as "WEBRTC VoiceEngine"). Matching is case-insensitive.
+const VOICE_APPS: &[&str] = &["discord", "WEBRTC VoiceEngine", "vesktop", "webcord", "armcord", "TeamSpeak", "ts3client", "Mumble"];
+
+/// One (label, gsr `-a` source) per audio track, in track order. Apps that
+/// are not running yet are fine: gsr picks them up when they start.
+pub fn audio_sources(cfg: &Config) -> Vec<(&'static str, String)> {
+    let mut out = vec![];
+    if cfg.capture_system_audio {
+        // Everything except voice apps and Clippy's own editor playback.
+        let mut skip: Vec<&str> = vec!["clippy"];
+        if cfg.capture_voice {
+            skip.extend(VOICE_APPS);
+        }
+        out.push(("game", skip.iter().map(|a| format!("app-inverse:{a}")).collect::<Vec<_>>().join("|")));
+    }
+    if cfg.capture_mic {
+        let dev = cfg.mic_device.trim();
+        out.push(("mic", if dev.is_empty() { "default_input".into() } else { format!("device:{dev}") }));
+    }
+    if cfg.capture_voice {
+        out.push(("voice", VOICE_APPS.iter().map(|a| format!("app:{a}")).collect::<Vec<_>>().join("|")));
+    }
+    out
+}
+
 pub fn build_args(cfg: &Config, session: SessionType, out_dir: &Path) -> Vec<String> {
     let mut a: Vec<String> = vec![];
     let mut push = |s: &str| a.push(s.to_string());
@@ -57,13 +83,9 @@ pub fn build_args(cfg: &Config, session: SessionType, out_dir: &Path) -> Vec<Str
         push(&format!("{w}x{h}"));
     }
     // Each -a is its own audio track in the container.
-    if cfg.capture_system_audio {
+    for (_, src) in audio_sources(cfg) {
         push("-a");
-        push("default_output");
-    }
-    if cfg.capture_mic {
-        push("-a");
-        push("default_input");
+        push(&src);
     }
     push("-cursor");
     push("yes");
@@ -146,6 +168,11 @@ impl Recorder {
 
     pub fn active_config(&self) -> Option<&Config> {
         self.active_cfg.as_ref()
+    }
+
+    /// Labels of the running capture's audio tracks, in track order.
+    pub fn track_labels(&self) -> Vec<String> {
+        self.active_cfg.as_ref().map(|c| audio_sources(c).into_iter().map(|(l, _)| l.to_string()).collect()).unwrap_or_default()
     }
 
     pub fn start(&mut self, cfg: &Config, session: SessionType) -> anyhow::Result<()> {
@@ -304,7 +331,14 @@ mod tests {
         let s = a.join(" ");
         assert!(s.starts_with("-w portal -restore-portal-session yes -c mp4 -f 60 -r 60"));
         assert!(s.contains("-q ultra"));
-        assert!(s.contains("-a default_output -a default_input"));
+        assert!(s.contains("-a app-inverse:clippy|app-inverse:discord|"));
+        assert!(s.contains(" -a default_input -a app:discord|app:WEBRTC VoiceEngine|"));
+        c.capture_voice = false;
+        c.mic_device = "alsa_input.usb-x".into();
+        let s = build_args(&c, SessionType::Wayland, Path::new("/tmp/out")).join(" ");
+        assert!(s.contains("-a app-inverse:clippy -a device:alsa_input.usb-x -cursor"));
+        let labels: Vec<_> = audio_sources(&c).into_iter().map(|(l, _)| l).collect();
+        assert_eq!(labels, ["game", "mic"]);
         assert!(s.ends_with("-o /tmp/out"));
         assert!(!s.contains("-s "));
     }
@@ -320,7 +354,7 @@ mod tests {
         assert!(s.starts_with("-w screen -c mp4 -f 30"));
         assert!(s.contains("-bm cbr -q 12000"));
         assert!(s.contains("-s 1280x720"));
-        assert!(s.contains("-a default_output") && !s.contains("default_input"));
+        assert!(s.contains("-a app-inverse:clippy") && !s.contains("default_input"));
     }
 
     #[test]

@@ -30,7 +30,7 @@ export function Sidebar({ view, onView, snap, clipCount, onSave, onToggle }: Pro
       <div className="brand">
         <span className="brand-mark"><i /></span>
         <span className="brand-name">Clippy</span>
-        <span className="brand-ver mono">0.2.1</span>
+        <span className="brand-ver mono">0.3.0</span>
       </div>
       <nav className="nav" aria-label="Sections">
         {NAV.map(({ id, label, icon: Icon, key }) => (

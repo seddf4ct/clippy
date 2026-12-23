@@ -73,6 +73,7 @@ pub fn run(start_hidden: bool) {
             commands::list_games,
             commands::running_processes,
             commands::preview_toast,
+            commands::preview_sound,
             commands::media_base,
             commands::clip_tracks,
             commands::release_tracks,

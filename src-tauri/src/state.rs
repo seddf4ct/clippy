@@ -158,6 +158,8 @@ pub fn save_clip(app: &AppHandle) -> Result<Clip, String> {
             let mut r = st.recorder.lock().unwrap();
             (r.save(Duration::from_secs(20)).map_err(|e| e.to_string())?, r.track_labels())
         };
+        // The file is written; don't make the cue wait for ingest.
+        clippy_core::sound::clip_saved(&st.config.lock().unwrap().clone());
         let game = st.game.lock().unwrap().clone();
         let clip = st.library.lock().unwrap().ingest(&raw, game.as_ref(), labels).map_err(|e| e.to_string())?;
         Ok::<_, String>(clip)
@@ -183,6 +185,7 @@ pub fn on_watch_event(app: &AppHandle, ev: WatchEvent) {
         WatchEvent::Started(g) => {
             *st.game.lock().unwrap() = Some(g.clone());
             let cfg = st.config.lock().unwrap().clone();
+            clippy_core::sound::game_detected(&cfg);
             if cfg.auto_start {
                 if let Err(e) = start_buffer(app, false) {
                     log::warn!("auto-start failed: {e}");

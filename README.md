@@ -83,6 +83,7 @@ In the Library: `/` search, `Enter` open, `Del` move to trash, `Ctrl+1/2/3` swit
 - **Audio tracks**: turn game, mic or voice chat on or off, and pick your microphone.
 - **Save clip shortcut**: change F8 to any key.
 - **Overlay position**: which corner the popup appears in.
+- **Notification sounds**: a short sound when a clip saves (Chime, Shutter, Ping or your own file), and optionally when a game is detected.
 - **Launch at login**: start Clippy with your computer, hidden in the tray.
 - **Clips folder**: where clips are saved (default `~/Videos/Clippy`).
 
@@ -163,6 +164,7 @@ crates/clippy-core/      Core logic, no GUI dependencies
   src/library.rs         Clip files, .clippy.json sidecars, thumbnails
   src/media_server.rs    Loopback HTTP server for editor playback
   src/autostart.rs       Launch at login
+  src/sound.rs           Notification sounds (pw-play / paplay)
   src/hotkeys.rs         GlobalShortcuts portal
   src/ipc.rs             Unix socket for `clippy --save-clip`
 src-tauri/               Tauri app: overlay, tray, hotkey fallbacks, commands

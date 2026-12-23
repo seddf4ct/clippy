@@ -2,6 +2,8 @@ export type Resolution = "native" | "p1440" | "p1080" | "p720";
 export type Quality = "medium" | "high" | "very_high" | "ultra";
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
+export type Sound = "chime" | "shutter" | "ping" | "custom";
+
 export interface CustomGame {
   name: string;
   executable: string;
@@ -22,6 +24,12 @@ export interface Config {
   clipsDir: string;
   overlayEnabled: boolean;
   overlayCorner: Corner;
+  soundOnSave: boolean;
+  soundOnGame: boolean;
+  sound: Sound;
+  soundFile: string;
+  /** Percent, 0-100. */
+  soundVolume: number;
   autoStart: boolean;
   customGames: CustomGame[];
   pollIntervalMs: number;

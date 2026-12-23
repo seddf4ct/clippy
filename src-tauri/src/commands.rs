@@ -205,6 +205,11 @@ pub fn preview_toast(app: AppHandle, kind: String) {
     overlay::toast(&app, t);
 }
 
+#[tauri::command]
+pub async fn preview_sound(sound: String, file: String, volume: u32) -> R<()> {
+    tauri::async_runtime::spawn_blocking(move || clippy_core::sound::preview(&sound, &file, volume).map_err(err)).await.map_err(err)?
+}
+
 /// One stream-copied audio file per track, for the editor's mixer playback.
 #[tauri::command]
 pub async fn clip_tracks(state: State<'_, AppState>, path: PathBuf) -> R<Vec<PathBuf>> {

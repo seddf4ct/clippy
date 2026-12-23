@@ -16,7 +16,7 @@ const now = Date.now();
 let config: Config = {
   hotkey: "F8", bufferSecs: 30, fps: 60, resolution: "native", quality: "very_high", bitrateKbps: null,
   codec: "auto", captureSystemAudio: true, captureMic: true, captureVoice: true, micDevice: "", clipsDir: "/home/user/Videos/Clippy",
-  overlayEnabled: true, overlayCorner: "top-right", autoStart: true,
+  overlayEnabled: true, overlayCorner: "top-right", soundOnSave: true, soundOnGame: false, sound: "chime", soundFile: "", soundVolume: 70, autoStart: true,
   customGames: [{ name: "Outer Rim Racing", executable: "orr-linux.x86_64" }], pollIntervalMs: 2000,
 };
 
@@ -109,6 +109,7 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       { pid: 812, name: "obs", exe: "obs" },
     ]);
     case "preview_toast": return delay(undefined);
+    case "preview_sound": return delay(undefined);
   }
   throw new Error(`mock: unknown command ${cmd}`);
 }

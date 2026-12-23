@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { AudioDevice, Config, Corner, Deps, Quality, Resolution, Snapshot } from "../lib/types";
-import { api, isTauri, pickDirectory } from "../lib/api";
+import type { AudioDevice, Config, Corner, Deps, Quality, Resolution, Snapshot, Sound } from "../lib/types";
+import { api, isTauri, pickDirectory, pickSoundFile } from "../lib/api";
 import { bufferLabel } from "../lib/format";
 import { KeybindRecorder } from "../components/KeybindRecorder";
 
@@ -42,11 +42,21 @@ function Row({ label, hint, children }: { label: string; hint?: React.ReactNode;
   );
 }
 
+const SOUNDS: { id: Sound; label: string }[] = [
+  { id: "chime", label: "Chime" },
+  { id: "shutter", label: "Shutter" },
+  { id: "ping", label: "Ping" },
+  { id: "custom", label: "Custom file…" },
+];
+
 export function Settings({ snap, onSave, notify }: Props) {
   const c = snap.config;
   const set = <K extends keyof Config>(k: K, v: Config[K]) => onSave({ ...c, [k]: v });
   const [deps, setDeps] = useState<Deps | null>(null);
   const [mics, setMics] = useState<AudioDevice[]>([]);
+  const [vol, setVol] = useState(c.soundVolume);
+  useEffect(() => setVol(c.soundVolume), [c.soundVolume]);
+  const saveVol = () => vol !== c.soundVolume && set("soundVolume", vol);
   const [atLogin, setAtLogin] = useState(false);
   useEffect(() => {
     api.audioInputs().then(setMics).catch(() => {});
@@ -172,6 +182,56 @@ export function Settings({ snap, onSave, notify }: Props) {
                 <div style={{ display: "flex", gap: 6 }}>
                   <button className="btn" onClick={() => api.previewToast("active")}>Launch pill</button>
                   <button className="btn" onClick={() => api.previewToast("saved")}>Saved pill</button>
+                </div>
+              </Row>
+            </div>
+          </section>
+
+          <section className="section">
+            <div className="section-head"><h2>Notification sounds</h2><p>Played on your default output. Never recorded into the game track.</p></div>
+            <div className="rows">
+              <Row label="Play sound when clip saves">
+                <Switch on={c.soundOnSave} onChange={(v) => set("soundOnSave", v)} label="Play sound when clip saves" />
+              </Row>
+              <Row label="Play sound when game is detected" hint="A softer, lower cue.">
+                <Switch on={c.soundOnGame} onChange={(v) => set("soundOnGame", v)} label="Play sound when game is detected" />
+              </Row>
+              <Row label="Clip sound" hint={c.sound === "custom" ? <span className="code">{c.soundFile}</span> : undefined}>
+                <div className="seg sans" role="group" aria-label="Clip sound">
+                  {SOUNDS.map((s) => (
+                    <button
+                      key={s.id}
+                      aria-pressed={c.sound === s.id}
+                      disabled={s.id === "custom" && !isTauri}
+                      title={s.id === "custom" ? "Pick a .wav, .ogg or .mp3 (first 5 seconds play)" : undefined}
+                      onClick={async () => {
+                        if (s.id !== "custom") return set("sound", s.id);
+                        const f = await pickSoundFile(c.soundFile);
+                        if (f) onSave({ ...c, sound: "custom", soundFile: f });
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label="Volume">
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <input
+                    type="range"
+                    className="mix-slider"
+                    min={0}
+                    max={100}
+                    value={vol}
+                    style={{ width: 160, ["--fill" as string]: `${vol}%` }}
+                    onChange={(e) => setVol(Number(e.target.value))}
+                    onPointerUp={saveVol}
+                    onKeyUp={saveVol}
+                    onBlur={saveVol}
+                    aria-label="Notification volume"
+                  />
+                  <span className="mix-val mono" style={{ width: 34 }}>{vol}%</span>
+                  <button className="btn" onClick={() => api.previewSound(c.sound, c.soundFile, vol).catch((e) => notify(String(e), "error"))}>Preview</button>
                 </div>
               </Row>
             </div>

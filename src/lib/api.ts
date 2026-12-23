@@ -1,5 +1,5 @@
 import type {
-  AudioDevice, Clip, Config, Deps, ExportRequest, ExportResult, GameEntry, RunningProc, Snapshot,
+  AudioDevice, Clip, Config, Deps, ExportRequest, ExportResult, GameEntry, RunningProc, Snapshot, Sound,
 } from "./types";
 
 /** True inside the Tauri webview; false when the UI is opened in a plain browser. */
@@ -37,6 +37,7 @@ export const api = {
   listGames: () => call<GameEntry[]>("list_games"),
   runningProcesses: () => call<RunningProc[]>("running_processes"),
   previewToast: (kind: "active" | "saved") => call<void>("preview_toast", { kind }),
+  previewSound: (sound: Sound, file: string, volume: number) => call<void>("preview_sound", { sound, file, volume }),
 };
 
 let mediaBase: Promise<string> | null = null;
@@ -80,5 +81,12 @@ export async function pickDirectory(current: string): Promise<string | null> {
   if (!isTauri) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({ directory: true, defaultPath: current });
+  return typeof r === "string" ? r : null;
+}
+
+export async function pickSoundFile(current: string): Promise<string | null> {
+  if (!isTauri) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const r = await open({ defaultPath: current || undefined, filters: [{ name: "Sound", extensions: ["wav", "ogg", "mp3"] }] });
   return typeof r === "string" ? r : null;
 }

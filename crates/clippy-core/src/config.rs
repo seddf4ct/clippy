@@ -86,6 +86,13 @@ pub struct Config {
     pub clips_dir: PathBuf,
     pub overlay_enabled: bool,
     pub overlay_corner: Corner,
+    pub sound_on_save: bool,
+    pub sound_on_game: bool,
+    /// `chime`, `shutter`, `ping` or `custom` (then `sound_file`).
+    pub sound: String,
+    pub sound_file: String,
+    /// Percent, 0-100.
+    pub sound_volume: u32,
     /// Start the replay buffer automatically when a game is detected.
     pub auto_start: bool,
     pub custom_games: Vec<CustomGame>,
@@ -112,6 +119,11 @@ impl Default for Config {
             clips_dir: videos.join("Clippy"),
             overlay_enabled: true,
             overlay_corner: Corner::TopRight,
+            sound_on_save: true,
+            sound_on_game: false,
+            sound: "chime".into(),
+            sound_file: String::new(),
+            sound_volume: 70,
             auto_start: true,
             custom_games: vec![],
             poll_interval_ms: 2000,
@@ -168,6 +180,10 @@ impl Config {
         if self.hotkey.trim().is_empty() {
             self.hotkey = "F8".into();
         }
+        if !matches!(self.sound.as_str(), "chime" | "shutter" | "ping" | "custom") {
+            self.sound = "chime".into();
+        }
+        self.sound_volume = self.sound_volume.min(100);
         self.poll_interval_ms = self.poll_interval_ms.clamp(500, 10_000);
         if let Some(b) = self.bitrate_kbps {
             self.bitrate_kbps = Some(b.clamp(1_000, 150_000));
@@ -203,11 +219,14 @@ mod tests {
         c.buffer_secs = 9999;
         c.fps = 50;
         c.codec = "mpeg2".into();
+        c.sound = "airhorn".into();
+        c.sound_volume = 400;
         c.save_to(&p).unwrap();
         let back = Config::load_from(&p);
         assert_eq!(back.buffer_secs, MAX_BUFFER_SECS);
         assert_eq!(back.fps, 60);
         assert_eq!(back.codec, "auto");
+        assert_eq!((back.sound.as_str(), back.sound_volume), ("chime", 100));
     }
 
     #[test]

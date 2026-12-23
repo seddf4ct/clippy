@@ -16,6 +16,7 @@ pub mod ipc;
 pub mod library;
 pub mod media_server;
 pub mod recorder;
+pub mod sound;
 pub mod steam;
 pub mod trash;
 pub mod util;
